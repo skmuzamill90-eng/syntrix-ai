@@ -1,0 +1,33 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "SYNTRIX: Backend API",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"cd /d \"C:\\Users\\skmuz\\Downloads\\terracroma_mining_rag_platform\\terracroma-platform\\backend\" && python -m uvicorn app.main:app --host 127.0.0.1 --port 8001"
+			],
+			"isBackground": true
+		},
+		{
+			"label": "SYNTRIX: Frontend",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"cd /d \"C:\\Users\\skmuz\\Downloads\\terracroma_mining_rag_platform\\terracroma-platform\\frontend\" && set VITE_API_BASE_URL=http://127.0.0.1:8001/api && npm run dev -- --host 127.0.0.1 --port 5174"
+			],
+			"isBackground": true
+		},
+		{
+			"label": "SYNTRIX: Start full app",
+			"dependsOn": [
+				"SYNTRIX: Backend API",
+				"SYNTRIX: Frontend"
+			],
+			"dependsOrder": "parallel"
+		}
+	]
+}

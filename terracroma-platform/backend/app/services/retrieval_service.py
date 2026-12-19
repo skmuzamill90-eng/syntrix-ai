@@ -1,7 +1,7 @@
 """Hybrid Retrieval Service combining FAISS Semantic Search + Keyword/BM25 Scoring + Metadata Filtering."""
 import math
 import re
-import sqlite3
+from app.core.database import DatabaseSession
 from collections import Counter
 from typing import Any, Dict, List, Optional
 
@@ -14,7 +14,7 @@ def _tokenize(text: str) -> List[str]:
 
 
 def hybrid_search(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     query: str,
     mine_name: Optional[str] = None,
     financial_year: Optional[str] = None,

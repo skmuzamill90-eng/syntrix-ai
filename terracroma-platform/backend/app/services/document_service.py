@@ -2,7 +2,7 @@
 import hashlib
 import json
 import logging
-import sqlite3
+from app.core.database import DatabaseSession
 import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -32,7 +32,7 @@ _PENDING_DOCUMENT_JOBS: set[int] = set()
 
 
 def register_uploaded_document(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     stored_name: str,
     original_filename: str,
     file_path: Path,
@@ -59,7 +59,7 @@ def register_uploaded_document(
 
 
 def _register_uploaded_document(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     stored_name: str,
     original_filename: str,
     file_path: Path,
@@ -143,7 +143,7 @@ def _register_uploaded_document(
 
 
 def _set_processing_status(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     document_id: int,
     status: str,
     progress: int,
@@ -156,7 +156,7 @@ def _set_processing_status(
     conn.commit()
 
 
-def _clear_processing_artifacts(conn: sqlite3.Connection, document_id: int):
+def _clear_processing_artifacts(conn: DatabaseSession, document_id: int):
     vector_store.delete_document(document_id)
     conn.execute("DELETE FROM data_conflicts WHERE doc_a_id = ? OR doc_b_id = ?", (document_id, document_id))
     conn.execute("DELETE FROM validation_results WHERE document_id = ?", (document_id,))
@@ -167,7 +167,7 @@ def _clear_processing_artifacts(conn: sqlite3.Connection, document_id: int):
     conn.commit()
 
 
-def process_registered_document(conn: sqlite3.Connection, document_id: int) -> Dict[str, Any]:
+def process_registered_document(conn: DatabaseSession, document_id: int) -> Dict[str, Any]:
     document = conn.execute(
         """
         SELECT id, filename, original_filename, file_path, mine_name, financial_year, category, status
@@ -446,7 +446,7 @@ def resume_pending_document_processing():
         enqueue_document_processing(document_id)
 
 
-def retry_document_processing(conn: sqlite3.Connection, document_id: int) -> bool:
+def retry_document_processing(conn: DatabaseSession, document_id: int) -> bool:
     row = conn.execute("SELECT status FROM documents WHERE id = ?", (document_id,)).fetchone()
     if not row:
         return False
@@ -457,7 +457,7 @@ def retry_document_processing(conn: sqlite3.Connection, document_id: int) -> boo
 
 
 def ingest_document(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     file_bytes: bytes,
     original_filename: str,
     mine_name: Optional[str] = None,
@@ -493,7 +493,7 @@ def ingest_document(
     return process_registered_document(conn, result["document_id"])
 
 
-def _check_production_decline_alerts(conn: sqlite3.Connection, new_records: list):
+def _check_production_decline_alerts(conn: DatabaseSession, new_records: list):
     for rec in new_records:
         if rec.get("actual_production") is None or rec.get("financial_year") == "Unknown":
             continue
@@ -521,7 +521,7 @@ def _check_production_decline_alerts(conn: sqlite3.Connection, new_records: list
                 )
 
 
-def delete_document_and_vectors(conn: sqlite3.Connection, document_id: int) -> bool:
+def delete_document_and_vectors(conn: DatabaseSession, document_id: int) -> bool:
     row = conn.execute("SELECT file_path FROM documents WHERE id = ?", (document_id,)).fetchone()
     if not row:
         return False

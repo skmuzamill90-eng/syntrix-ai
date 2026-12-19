@@ -2,7 +2,6 @@
 import io
 import json
 import os
-import sqlite3
 import sys
 import tempfile
 import time
@@ -10,12 +9,18 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from dotenv import dotenv_values
+from sqlalchemy.engine import make_url
+
 # Ensure backend/ is on sys.path and use isolated temp storage for tests
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(BACKEND_DIR))
 
 TMP_STORAGE = Path(tempfile.mkdtemp(prefix="syntrix_test_"))
-os.environ["DATABASE_URL"] = f"sqlite:///{TMP_STORAGE / 'test.db'}"
+base_url = make_url(dotenv_values(BACKEND_DIR / ".env")["DATABASE_URL"])
+os.environ["DATABASE_URL"] = base_url.set(database="syntrix_test").render_as_string(
+    hide_password=False
+)
 os.environ["STORAGE_DIR"] = str(TMP_STORAGE)
 os.environ["UPLOAD_DIR"] = str(TMP_STORAGE / "uploads")
 os.environ["FAISS_INDEX_DIR"] = str(TMP_STORAGE / "faiss_index")
@@ -38,6 +43,7 @@ from pypdf import PdfReader
 from reportlab.pdfgen import canvas
 
 from app.main import app
+from app.core.database import get_raw_conn
 from app.services.embedding_service import _fallback_embed_text
 
 
@@ -267,7 +273,7 @@ class SYNTRIXEndToEndTests(unittest.TestCase):
             ["Ore Production (�000 Tonnes)", "3837", "3538", "4315", "3601", "1689"],
             ["* Metal in Concentrate (MIC) (Tonnes)", "25719", "27125", "34856", "25284", "16492"],
         ]]
-        test_db = sqlite3.connect(TMP_STORAGE / "test.db")
+        test_db = get_raw_conn()
         test_db.execute(
             "INSERT INTO extracted_text (document_id, page_number, extraction_method, raw_text, tables_json) "
             "VALUES (?, ?, 'test', ?, ?)",

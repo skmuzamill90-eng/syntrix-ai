@@ -1,5 +1,5 @@
 """Cross-Document Data Conflict Detection Service (never silently resolves conflicts)."""
-import sqlite3
+from app.core.database import DatabaseSession
 from datetime import datetime
 from typing import Any, Dict, List
 
@@ -7,7 +7,7 @@ from app.services.data_extraction_service import normalize_to_mt
 from app.services.notification_service import create_notification
 
 
-def detect_conflicts_for_document(conn: sqlite3.Connection, document_id: int) -> List[Dict[str, Any]]:
+def detect_conflicts_for_document(conn: DatabaseSession, document_id: int) -> List[Dict[str, Any]]:
     new_recs = [
         dict(r)
         for r in conn.execute(

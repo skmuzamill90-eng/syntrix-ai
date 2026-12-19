@@ -1,4 +1,4 @@
-import sqlite3
+from app.core.database import DatabaseSession
 from typing import Any, Dict, Optional
 
 from fastapi import Depends, HTTPException, status
@@ -12,7 +12,7 @@ bearer_scheme = HTTPBearer(auto_error=False)
 
 def get_current_user(
     creds: Optional[HTTPAuthorizationCredentials] = Depends(bearer_scheme),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ) -> Dict[str, Any]:
     if not creds:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Authentication required")

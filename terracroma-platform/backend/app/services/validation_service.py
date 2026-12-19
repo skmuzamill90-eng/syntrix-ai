@@ -1,13 +1,13 @@
 """Data Validation Service: checks missing values, duplicates, inconsistent units, impossible values, and year mismatches."""
 import re
-import sqlite3
+from app.core.database import DatabaseSession
 from datetime import datetime
 from typing import Any, Dict, List
 
 from app.services.notification_service import create_notification
 
 
-def validate_document_records(conn: sqlite3.Connection, document_id: int) -> List[Dict[str, Any]]:
+def validate_document_records(conn: DatabaseSession, document_id: int) -> List[Dict[str, Any]]:
     records = [
         dict(r)
         for r in conn.execute("SELECT * FROM extracted_records WHERE document_id = ?", (document_id,)).fetchall()

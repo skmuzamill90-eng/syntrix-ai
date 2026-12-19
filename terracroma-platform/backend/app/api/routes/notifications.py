@@ -1,4 +1,4 @@
-import sqlite3
+from app.core.database import DatabaseSession
 
 from fastapi import APIRouter, Depends
 
@@ -10,19 +10,19 @@ router = APIRouter(prefix="/notifications", tags=["Notifications"])
 
 
 @router.get("")
-def get_notifications(unread_only: bool = False, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def get_notifications(unread_only: bool = False, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     items = list_notifications(conn, unread_only=unread_only)
     unread_count = conn.execute("SELECT COUNT(*) FROM notifications WHERE is_read = 0").fetchone()[0]
     return {"notifications": items, "unread_count": unread_count}
 
 
 @router.post("/{notification_id}/read")
-def read_one(notification_id: int, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def read_one(notification_id: int, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     mark_notification_read(conn, notification_id)
     return {"ok": True}
 
 
 @router.post("/read-all")
-def read_all(user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def read_all(user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     mark_all_read(conn)
     return {"ok": True}

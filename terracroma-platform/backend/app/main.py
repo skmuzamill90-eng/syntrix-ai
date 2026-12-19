@@ -27,7 +27,7 @@ def seed_defaults():
             ("viewer", "Read-only access to reports and analytics"),
         ]:
             conn.execute(
-                "INSERT OR IGNORE INTO roles (name, description, permissions_json) VALUES (?, ?, '[]')",
+                "INSERT IGNORE INTO roles (name, description, permissions_json) VALUES (?, ?, '[]')",
                 (role_name, desc),
             )
 
@@ -49,7 +49,7 @@ def seed_defaults():
             ("Jharia Block II", "JHR-02", "BCCL / CMPDI", "Jharkhand"),
         ]:
             conn.execute(
-                "INSERT OR IGNORE INTO mines (name, code, subsidiary, state, mineral_type, status, created_at) VALUES (?, ?, ?, ?, 'Coal', 'Active', ?)",
+                "INSERT IGNORE INTO mines (name, code, subsidiary, state, mineral_type, status, created_at) VALUES (?, ?, ?, ?, 'Coal', 'Active', ?)",
                 (mine_name, code, sub, state, now),
             )
         conn.commit()

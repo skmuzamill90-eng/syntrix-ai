@@ -1,5 +1,5 @@
 import json
-import sqlite3
+from app.core.database import DatabaseSession
 from typing import Optional
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -16,7 +16,7 @@ def list_extracted_records(
     mine_name: Optional[str] = None,
     financial_year: Optional[str] = None,
     user=Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     sql = """
         SELECT r.*, d.original_filename AS filename
@@ -44,7 +44,7 @@ def list_extracted_records(
 
 
 @router.get("/validations")
-def list_validations(resolved: Optional[bool] = None, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def list_validations(resolved: Optional[bool] = None, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     sql = """
         SELECT v.*, d.original_filename AS filename
         FROM validation_results v
@@ -60,14 +60,14 @@ def list_validations(resolved: Optional[bool] = None, user=Depends(get_current_u
 
 
 @router.post("/validations/{validation_id}/resolve")
-def resolve_validation(validation_id: int, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def resolve_validation(validation_id: int, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     conn.execute("UPDATE validation_results SET resolved = 1 WHERE id = ?", (validation_id,))
     conn.commit()
     return {"resolved": True, "id": validation_id}
 
 
 @router.get("/conflicts")
-def list_conflicts(status: Optional[str] = None, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def list_conflicts(status: Optional[str] = None, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     sql = "SELECT * FROM data_conflicts WHERE 1=1"
     params = []
     if status:
@@ -82,7 +82,7 @@ def resolve_conflict(
     conflict_id: int,
     req: ConflictResolveRequest,
     user=Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     row = conn.execute("SELECT * FROM data_conflicts WHERE id = ?", (conflict_id,)).fetchone()
     if not row:

@@ -1,4 +1,4 @@
-import sqlite3
+from app.core.database import DatabaseSession
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -11,7 +11,7 @@ router = APIRouter(prefix="/users", tags=["Users & System Config"])
 
 
 @router.get("")
-def list_users(user=Depends(require_admin), conn: sqlite3.Connection = Depends(get_db)):
+def list_users(user=Depends(require_admin), conn: DatabaseSession = Depends(get_db)):
     rows = conn.execute(
         "SELECT id, email, full_name, role_name, department, is_active, created_at FROM users ORDER BY id ASC"
     ).fetchall()
@@ -23,7 +23,7 @@ def update_user_role(
     user_id: int,
     req: UserRoleUpdateRequest,
     admin=Depends(require_admin),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     existing = conn.execute("SELECT id FROM users WHERE id = ?", (user_id,)).fetchone()
     if not existing:

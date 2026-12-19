@@ -1,6 +1,6 @@
 """Automated AI Report Generator (RAG + Groq + Matplotlib Charts + ReportLab PDF + python-docx DOCX)."""
 import json
-import sqlite3
+from app.core.database import DatabaseSession
 import uuid
 from datetime import datetime
 from pathlib import Path
@@ -55,7 +55,7 @@ def _build_chart(production_series: List[Dict[str, Any]], chart_path: Path, mine
 
 
 def _get_production_rows(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     source_document_id: Optional[int],
     mine_name: Optional[str],
     financial_year: Optional[str],
@@ -174,7 +174,7 @@ def _fallback_narrative(
 
 
 def generate_report(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     user_id: Optional[int],
     report_type: str,
     source_document_id: Optional[int] = None,

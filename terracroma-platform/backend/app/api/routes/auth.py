@@ -1,4 +1,4 @@
-import sqlite3
+from app.core.database import DatabaseSession
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/auth", tags=["Authentication"])
 
 
 @router.post("/register", response_model=TokenResponse)
-def register(req: UserRegisterRequest, conn: sqlite3.Connection = Depends(get_db)):
+def register(req: UserRegisterRequest, conn: DatabaseSession = Depends(get_db)):
     existing = conn.execute("SELECT id FROM users WHERE LOWER(email) = LOWER(?)", (req.email,)).fetchone()
     if existing:
         raise HTTPException(status_code=400, detail="Email already registered")
@@ -45,7 +45,7 @@ def register(req: UserRegisterRequest, conn: sqlite3.Connection = Depends(get_db
 
 
 @router.post("/login", response_model=TokenResponse)
-def login(req: UserLoginRequest, conn: sqlite3.Connection = Depends(get_db)):
+def login(req: UserLoginRequest, conn: DatabaseSession = Depends(get_db)):
     user = conn.execute("SELECT * FROM users WHERE LOWER(email) = LOWER(?)", (req.email,)).fetchone()
     if not user or not verify_password(req.password, user["hashed_password"]):
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid email or password")

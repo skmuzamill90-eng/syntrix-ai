@@ -1,16 +1,25 @@
-"""SQLAlchemy ORM Models for MySQL 8+ (16 core tables)."""
+"""SQLAlchemy ORM models for SYNTRIX MySQL 8+."""
 from app.core.database import Base, HAS_SQLALCHEMY
 
 if HAS_SQLALCHEMY:
     from datetime import datetime
-    from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, String, Text
+
+    from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, JSON, String, Text, text
+    from sqlalchemy.orm import relationship
 
     class Role(Base):
         __tablename__ = "roles"
         id = Column(Integer, primary_key=True, index=True)
         name = Column(String(64), unique=True, nullable=False)
         description = Column(String(255))
-        permissions_json = Column(Text, default="[]")
+        permissions_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
+
+        users = relationship("User", back_populates="role")
 
     class User(Base):
         __tablename__ = "users"
@@ -21,8 +30,14 @@ if HAS_SQLALCHEMY:
         role_id = Column(Integer, ForeignKey("roles.id"), nullable=True)
         role_name = Column(String(64), default="officer", nullable=False)
         department = Column(String(128), default="CMPDI Geology")
-        is_active = Column(Boolean, default=True)
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        is_active = Column(Boolean, default=True, nullable=False)
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        role = relationship("Role", back_populates="users")
+        documents = relationship("Document", back_populates="uploaded_by_user")
+        conversations = relationship("ChatConversation", back_populates="user")
+        reports = relationship("Report", back_populates="created_by_user")
+        verified_conflicts = relationship("DataConflict", back_populates="verified_by_user")
 
     class Mine(Base):
         __tablename__ = "mines"
@@ -33,7 +48,7 @@ if HAS_SQLALCHEMY:
         state = Column(String(128))
         mineral_type = Column(String(64), default="Coal")
         status = Column(String(64), default="Active")
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     class Document(Base):
         __tablename__ = "documents"
@@ -48,12 +63,64 @@ if HAS_SQLALCHEMY:
         financial_year = Column(String(32))
         category = Column(String(128), default="General")
         status = Column(String(64), default="processed")
-        ocr_applied = Column(Boolean, default=False)
+        ocr_applied = Column(Boolean, default=False, nullable=False)
         page_count = Column(Integer, default=0)
         processing_progress = Column(Integer, default=0, nullable=False)
         processing_error = Column(Text)
         uploaded_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        uploaded_by_user = relationship("User", back_populates="documents")
+        document_metadata = relationship(
+            "DocumentMetadata",
+            back_populates="document",
+            uselist=False,
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
+        extracted_text = relationship(
+            "ExtractedText",
+            back_populates="document",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
+        chunks = relationship(
+            "ChunkMetadata",
+            back_populates="document",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
+        records = relationship(
+            "ExtractedRecord",
+            back_populates="document",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
+        validations = relationship(
+            "ValidationResult",
+            back_populates="document",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
+        conflicts_a = relationship(
+            "DataConflict",
+            foreign_keys="DataConflict.doc_a_id",
+            back_populates="doc_a",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
+        conflicts_b = relationship(
+            "DataConflict",
+            foreign_keys="DataConflict.doc_b_id",
+            back_populates="doc_b",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
+        report_sources = relationship(
+            "ReportSource",
+            back_populates="document",
+            passive_deletes=True,
+        )
 
     class DocumentMetadata(Base):
         __tablename__ = "document_metadata"
@@ -63,9 +130,26 @@ if HAS_SQLALCHEMY:
         author = Column(String(255))
         subsidiary = Column(String(128))
         summary = Column(Text)
-        topics_json = Column(Text, default="[]")
-        keywords_json = Column(Text, default="[]")
-        extra_json = Column(Text, default="{}")
+        topics_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
+        keywords_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
+        extra_json = Column(
+            JSON,
+            default=dict,
+            server_default=text("(JSON_OBJECT())"),
+            nullable=False,
+        )
+
+        document = relationship("Document", back_populates="document_metadata")
 
     class ExtractedText(Base):
         __tablename__ = "extracted_text"
@@ -76,7 +160,14 @@ if HAS_SQLALCHEMY:
         row_range = Column(String(64))
         extraction_method = Column(String(64), default="native")
         raw_text = Column(Text, nullable=False)
-        tables_json = Column(Text, default="[]")
+        tables_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
+
+        document = relationship("Document", back_populates="extracted_text")
 
     class ChunkMetadata(Base):
         __tablename__ = "chunk_metadata"
@@ -94,27 +185,52 @@ if HAS_SQLALCHEMY:
         token_count = Column(Integer, default=0)
         faiss_vector_id = Column(Integer, nullable=True)
 
+        document = relationship("Document", back_populates="chunks")
+
     class ExtractedRecord(Base):
         __tablename__ = "extracted_records"
         id = Column(Integer, primary_key=True, index=True)
         document_id = Column(Integer, ForeignKey("documents.id", ondelete="CASCADE"), nullable=False)
         mine_name = Column(String(255), nullable=False)
         financial_year = Column(String(32), nullable=False)
-        metric_type = Column(String(64), default="production")
-        target_production = Column(Float, nullable=True)
-        actual_production = Column(Float, nullable=True)
+        metric_type = Column(String(64), default="production", nullable=False)
+        target_production = Column(Float)
+        actual_production = Column(Float)
         unit = Column(String(32), default="MT")
-        overburden_removal = Column(Float, nullable=True)
-        stripping_ratio = Column(Float, nullable=True)
-        coal_grade = Column(String(64), nullable=True)
-        geological_params_json = Column(Text, default="{}")
-        safety_info_json = Column(Text, default="{}")
-        equipment_info_json = Column(Text, default="{}")
+        overburden_removal = Column(Float)
+        stripping_ratio = Column(Float)
+        coal_grade = Column(String(64))
+        geological_params_json = Column(
+            JSON,
+            default=dict,
+            server_default=text("(JSON_OBJECT())"),
+            nullable=False,
+        )
+        safety_info_json = Column(
+            JSON,
+            default=dict,
+            server_default=text("(JSON_OBJECT())"),
+            nullable=False,
+        )
+        equipment_info_json = Column(
+            JSON,
+            default=dict,
+            server_default=text("(JSON_OBJECT())"),
+            nullable=False,
+        )
         page_number = Column(Integer, default=1)
         sheet_name = Column(String(128))
         source_excerpt = Column(Text)
         validation_status = Column(String(32), default="pending")
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        document = relationship("Document", back_populates="records")
+        validations = relationship(
+            "ValidationResult",
+            back_populates="record",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
 
     class ValidationResult(Base):
         __tablename__ = "validation_results"
@@ -125,8 +241,11 @@ if HAS_SQLALCHEMY:
         severity = Column(String(32), nullable=False)
         message = Column(Text, nullable=False)
         field_name = Column(String(64))
-        resolved = Column(Boolean, default=False)
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        resolved = Column(Boolean, default=False, nullable=False)
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        document = relationship("Document", back_populates="validations")
+        record = relationship("ExtractedRecord", back_populates="validations")
 
     class DataConflict(Base):
         __tablename__ = "data_conflicts"
@@ -146,7 +265,19 @@ if HAS_SQLALCHEMY:
         verified_value = Column(String(255))
         verified_by = Column(Integer, ForeignKey("users.id"), nullable=True)
         resolution_notes = Column(Text)
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        doc_a = relationship(
+            "Document",
+            foreign_keys=[doc_a_id],
+            back_populates="conflicts_a",
+        )
+        doc_b = relationship(
+            "Document",
+            foreign_keys=[doc_b_id],
+            back_populates="conflicts_b",
+        )
+        verified_by_user = relationship("User", back_populates="verified_conflicts")
 
     class ChatConversation(Base):
         __tablename__ = "chat_conversations"
@@ -154,8 +285,16 @@ if HAS_SQLALCHEMY:
         user_id = Column(Integer, ForeignKey("users.id"), nullable=True)
         title = Column(String(255), nullable=False)
         mode = Column(String(64), default="assistant")
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
-        updated_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+        updated_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        user = relationship("User", back_populates="conversations")
+        messages = relationship(
+            "ChatMessage",
+            back_populates="conversation",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
 
     class ChatMessage(Base):
         __tablename__ = "chat_messages"
@@ -163,12 +302,29 @@ if HAS_SQLALCHEMY:
         conversation_id = Column(Integer, ForeignKey("chat_conversations.id", ondelete="CASCADE"), nullable=False)
         role = Column(String(32), nullable=False)
         content = Column(Text, nullable=False)
-        confidence = Column(Float, nullable=True)
-        evidence_strength = Column(String(32), nullable=True)
-        citations_json = Column(Text, default="[]")
-        extracted_values_json = Column(Text, default="[]")
-        conflict_warnings_json = Column(Text, default="[]")
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        confidence = Column(Float)
+        evidence_strength = Column(String(32))
+        citations_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
+        extracted_values_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
+        conflict_warnings_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        conversation = relationship("ChatConversation", back_populates="messages")
 
     class Report(Base):
         __tablename__ = "reports"
@@ -178,13 +334,31 @@ if HAS_SQLALCHEMY:
         mine_name = Column(String(255))
         financial_year = Column(String(32))
         date_range = Column(String(64))
-        parameters_json = Column(Text, default="{}")
+        parameters_json = Column(
+            JSON,
+            default=dict,
+            server_default=text("(JSON_OBJECT())"),
+            nullable=False,
+        )
         summary_text = Column(Text)
         pdf_path = Column(String(512))
         docx_path = Column(String(512))
-        validation_warnings_json = Column(Text, default="[]")
+        validation_warnings_json = Column(
+            JSON,
+            default=list,
+            server_default=text("(JSON_ARRAY())"),
+            nullable=False,
+        )
         created_by = Column(Integer, ForeignKey("users.id"), nullable=True)
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+        created_by_user = relationship("User", back_populates="reports")
+        sources = relationship(
+            "ReportSource",
+            back_populates="report",
+            cascade="all, delete-orphan",
+            passive_deletes=True,
+        )
 
     class ReportSource(Base):
         __tablename__ = "report_sources"
@@ -195,6 +369,9 @@ if HAS_SQLALCHEMY:
         page_number = Column(Integer, default=1)
         excerpt = Column(Text)
 
+        report = relationship("Report", back_populates="sources")
+        document = relationship("Document", back_populates="report_sources")
+
     class Notification(Base):
         __tablename__ = "notifications"
         id = Column(Integer, primary_key=True, index=True)
@@ -203,17 +380,17 @@ if HAS_SQLALCHEMY:
         title = Column(String(255), nullable=False)
         message = Column(Text, nullable=False)
         related_entity_type = Column(String(64))
-        related_entity_id = Column(Integer, nullable=True)
-        is_read = Column(Boolean, default=False)
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        related_entity_id = Column(Integer)
+        is_read = Column(Boolean, default=False, nullable=False)
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
 
     class AuditLog(Base):
         __tablename__ = "audit_logs"
         id = Column(Integer, primary_key=True, index=True)
-        user_id = Column(Integer, nullable=True)
+        user_id = Column(Integer)
         user_email = Column(String(255))
         action = Column(String(128), nullable=False)
         entity_type = Column(String(64))
-        entity_id = Column(Integer, nullable=True)
+        entity_id = Column(Integer)
         details = Column(Text)
-        created_at = Column(String(64), default=lambda: datetime.utcnow().isoformat())
+        created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

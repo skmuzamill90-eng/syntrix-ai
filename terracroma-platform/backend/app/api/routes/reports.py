@@ -1,5 +1,5 @@
 import json
-import sqlite3
+from app.core.database import DatabaseSession
 from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/reports", tags=["Automated Reports"])
 
 
 @router.post("/generate")
-def create_report(req: ReportGenerateRequest, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def create_report(req: ReportGenerateRequest, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     if req.source_document_id is not None:
         source = conn.execute(
             "SELECT id, status FROM documents WHERE id = ?",
@@ -39,7 +39,7 @@ def create_report(req: ReportGenerateRequest, user=Depends(get_current_user), co
 
 
 @router.get("")
-def list_reports(user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def list_reports(user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     rows = []
     for r in conn.execute("SELECT * FROM reports ORDER BY id DESC").fetchall():
         item = dict(r)
@@ -52,7 +52,7 @@ def list_reports(user=Depends(get_current_user), conn: sqlite3.Connection = Depe
 
 
 @router.get("/{report_id}/download")
-def download_report(report_id: int, format: str = "pdf", user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def download_report(report_id: int, format: str = "pdf", user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     row = conn.execute("SELECT title, pdf_path, docx_path FROM reports WHERE id = ?", (report_id,)).fetchone()
     if not row:
         raise HTTPException(status_code=404, detail="Report not found")

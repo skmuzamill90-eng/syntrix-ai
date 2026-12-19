@@ -1,4 +1,4 @@
-import sqlite3
+from app.core.database import DatabaseSession
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -11,13 +11,13 @@ router = APIRouter(prefix="/mines", tags=["Mines"])
 
 
 @router.get("")
-def list_mines(user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def list_mines(user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     rows = conn.execute("SELECT * FROM mines ORDER BY name ASC").fetchall()
     return {"mines": [dict(r) for r in rows]}
 
 
 @router.post("")
-def create_mine(req: MineCreateRequest, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def create_mine(req: MineCreateRequest, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     existing = conn.execute("SELECT id FROM mines WHERE LOWER(name) = LOWER(?)", (req.name,)).fetchone()
     if existing:
         raise HTTPException(status_code=400, detail="Mine already exists")

@@ -3,7 +3,7 @@ import json
 import logging
 import os
 import re
-import sqlite3
+from app.core.database import DatabaseSession
 import uuid
 from pathlib import Path
 from time import perf_counter
@@ -33,7 +33,7 @@ async def upload_document(
     financial_year: Optional[str] = Form(None),
     category: str = Form("General"),
     user=Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     request_started = perf_counter()
     original_filename = Path((file.filename or "document.pdf").replace("\\", "/")).name[:255]
@@ -126,7 +126,7 @@ def list_documents(
     financial_year: Optional[str] = None,
     category: Optional[str] = None,
     user=Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     started = perf_counter()
     sql = """
@@ -172,7 +172,7 @@ def list_documents(
 
 
 @router.get("/{document_id}/status")
-def get_document_status(document_id: int, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def get_document_status(document_id: int, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     started = perf_counter()
     row = conn.execute(
         """
@@ -198,7 +198,7 @@ def get_document_pages(
     offset: int = 0,
     limit: int = 10,
     user=Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     started = perf_counter()
     if offset < 0 or limit < 1 or limit > 50:
@@ -234,7 +234,7 @@ def retry_document(
     document_id: int,
     background_tasks: BackgroundTasks,
     user=Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     try:
         if not retry_document_processing(conn, document_id):
@@ -246,7 +246,7 @@ def retry_document(
 
 
 @router.get("/{document_id}")
-def get_document_detail(document_id: int, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def get_document_detail(document_id: int, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     doc = conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
     if not doc:
         raise HTTPException(status_code=404, detail="Document not found")
@@ -256,7 +256,7 @@ def get_document_detail(document_id: int, user=Depends(get_current_user), conn: 
 
 
 @router.delete("/{document_id}")
-def delete_document(document_id: int, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def delete_document(document_id: int, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     ok = delete_document_and_vectors(conn, document_id)
     if not ok:
         raise HTTPException(status_code=404, detail="Document not found")

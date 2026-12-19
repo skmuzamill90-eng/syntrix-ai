@@ -1,6 +1,6 @@
 """Word Cloud & Topic Identification Service."""
 import re
-import sqlite3
+from app.core.database import DatabaseSession
 from collections import Counter, defaultdict
 from typing import Any, Dict, List, Optional
 
@@ -42,7 +42,7 @@ def classify_topics(text: str) -> List[Dict[str, Any]]:
 
 
 def get_wordcloud_and_topics(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     mine_name: Optional[str] = None,
     financial_year: Optional[str] = None,
     category: Optional[str] = None,

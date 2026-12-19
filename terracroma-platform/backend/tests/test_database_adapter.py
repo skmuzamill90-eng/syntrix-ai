@@ -1,10 +1,19 @@
+import os
 import sys
 from pathlib import Path
+
+from dotenv import dotenv_values
+from sqlalchemy.engine import make_url
 
 BACKEND_DIR = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(BACKEND_DIR))
 
-from app.core.database import _MySQLConnection
+base_url = make_url(dotenv_values(BACKEND_DIR / ".env")["DATABASE_URL"])
+os.environ["DATABASE_URL"] = base_url.set(database="syntrix_test").render_as_string(
+    hide_password=False
+)
+
+from app.core.database import _MySQLSessionAdapter
 
 
 class _FakeMappings:
@@ -35,12 +44,20 @@ class _FakeConnection:
         return _FakeResult()
 
 
-def test_mysql_adapter_translates_legacy_sqlite_insert_and_parameters():
+class _FakeSession:
+    def __init__(self, connection):
+        self._connection = connection
+
+    def connection(self):
+        return self._connection
+
+
+def test_mysql_adapter_translates_legacy_insert_and_parameters():
     raw_connection = _FakeConnection()
-    connection = _MySQLConnection(raw_connection)
+    connection = _MySQLSessionAdapter(_FakeSession(raw_connection))
 
     result = connection.execute(
-        "INSERT OR IGNORE INTO mines (name) VALUES (?)",
+        "INSERT IGNORE INTO mines (name) VALUES (?)",
         ("Mine A",),
     )
 
@@ -50,9 +67,10 @@ def test_mysql_adapter_translates_legacy_sqlite_insert_and_parameters():
 
 
 def test_mysql_adapter_exposes_mapping_rows():
-    connection = _MySQLConnection(_FakeConnection())
+    connection = _MySQLSessionAdapter(_FakeSession(_FakeConnection()))
 
     row = connection.execute("SELECT id, name FROM mines").fetchone()
 
     assert row["id"] == 7
+    assert row[0] == 7
     assert dict(row) == {"id": 7, "name": "Mine A"}

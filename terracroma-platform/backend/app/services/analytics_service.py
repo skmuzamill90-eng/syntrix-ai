@@ -1,5 +1,5 @@
 """Analytics & Predictive Insights Service using deterministic Python calculations."""
-import sqlite3
+from app.core.database import DatabaseSession
 from collections import defaultdict
 from typing import Any, Dict, List
 
@@ -8,7 +8,7 @@ import numpy as np
 from app.services.data_extraction_service import normalize_to_mt
 
 
-def get_analytics_summary(conn: sqlite3.Connection) -> Dict[str, Any]:
+def get_analytics_summary(conn: DatabaseSession) -> Dict[str, Any]:
     rows = [
         dict(r)
         for r in conn.execute(

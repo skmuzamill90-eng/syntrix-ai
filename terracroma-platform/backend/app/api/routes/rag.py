@@ -1,5 +1,5 @@
 import json
-import sqlite3
+from app.core.database import DatabaseSession
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -14,7 +14,7 @@ router = APIRouter(prefix="/rag", tags=["RAG & AI Assistant"])
 
 
 @router.post("/ask")
-def ask_rag(req: RagQueryRequest, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def ask_rag(req: RagQueryRequest, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     return answer_question(
         conn=conn,
         user_id=user["id"],
@@ -31,7 +31,7 @@ def ask_rag(req: RagQueryRequest, user=Depends(get_current_user), conn: sqlite3.
 
 
 @router.post("/search")
-def search_knowledge_base(req: KnowledgeSearchRequest, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def search_knowledge_base(req: KnowledgeSearchRequest, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     results = hybrid_search(
         conn=conn,
         query=req.query,
@@ -48,7 +48,7 @@ def search_knowledge_base(req: KnowledgeSearchRequest, user=Depends(get_current_
 
 
 @router.get("/stats")
-def knowledge_base_stats(user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def knowledge_base_stats(user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     total_docs = conn.execute("SELECT COUNT(*) FROM documents").fetchone()[0]
     total_chunks = conn.execute("SELECT COUNT(*) FROM chunk_metadata").fetchone()[0]
     return {
@@ -59,13 +59,13 @@ def knowledge_base_stats(user=Depends(get_current_user), conn: sqlite3.Connectio
 
 
 @router.post("/summarize")
-def summarize(req: SummarizeRequest, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def summarize(req: SummarizeRequest, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     ids = req.document_ids or ([req.document_id] if req.document_id else [])
     return summarize_documents(conn, ids, focus=req.focus)
 
 
 @router.get("/conversations")
-def list_conversations(user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def list_conversations(user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     rows = conn.execute(
         "SELECT * FROM chat_conversations WHERE user_id = ? ORDER BY updated_at DESC LIMIT 30",
         (user["id"],),
@@ -74,7 +74,7 @@ def list_conversations(user=Depends(get_current_user), conn: sqlite3.Connection 
 
 
 @router.get("/conversations/{conversation_id}/messages")
-def get_conversation_messages(conversation_id: int, user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def get_conversation_messages(conversation_id: int, user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     conv = conn.execute("SELECT * FROM chat_conversations WHERE id = ?", (conversation_id,)).fetchone()
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")

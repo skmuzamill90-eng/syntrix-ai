@@ -1,6 +1,6 @@
 """RAG Orchestration Service: Hybrid Retrieval + Conflict Check + Groq Grounded Generation + Evidence Chain."""
 import json
-import sqlite3
+from app.core.database import DatabaseSession
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -21,7 +21,7 @@ def _compute_evidence_strength(chunks: List[Dict[str, Any]]) -> tuple[float, str
     return conf, "Low"
 
 
-def _find_relevant_conflicts(conn: sqlite3.Connection, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def _find_relevant_conflicts(conn: DatabaseSession, chunks: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     mines = {c["mine_name"] for c in chunks if c.get("mine_name")}
     if not mines:
         return []
@@ -33,7 +33,7 @@ def _find_relevant_conflicts(conn: sqlite3.Connection, chunks: List[Dict[str, An
     return [dict(r) for r in rows]
 
 
-def _get_relevant_extracted_values(conn: sqlite3.Connection, doc_ids: List[int]) -> List[Dict[str, Any]]:
+def _get_relevant_extracted_values(conn: DatabaseSession, doc_ids: List[int]) -> List[Dict[str, Any]]:
     if not doc_ids:
         return []
     placeholders = ",".join("?" for _ in doc_ids)
@@ -53,7 +53,7 @@ def _get_relevant_extracted_values(conn: sqlite3.Connection, doc_ids: List[int])
 
 
 def answer_question(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     user_id: Optional[int],
     question: str,
     conversation_id: Optional[int] = None,
@@ -175,13 +175,24 @@ def answer_question(
         if llm_res["used_llm"] and llm_res["text"]:
             answer_text = llm_res["text"]
             llm_used = True
+
         else:
             llm_used = False
-            reason = (
-                "Groq API key is not configured yet. Configure `GROQ_API_KEY` in Settings or `.env` to enable full Groq generative synthesis."
-                if llm_res["error"] == "GROQ_API_KEY_NOT_CONFIGURED"
-                else f"Groq LLM unavailable: {llm_res.get('error_message') or llm_res['error']}."
+
+            error_code = llm_res.get("error", "UNKNOWN_ERROR")
+            reason = llm_res.get("error_message") or error_code
+
+            answer_text = (
+                "## AI Response Temporarily Unavailable\n\n"
+                "Your question was processed and relevant document "
+                "evidence was retrieved successfully.\n\n"
+                "**AI generation failed.**\n\n"
+                f"**Reason:** {reason}\n\n"
+                "Please check the Groq API configuration and try again.\n\n"
+                "The retrieved document citations and evidence are "
+                "available separately for verification."
             )
+
             top_excerpts = "\n".join(
                 f"• [{c['filename']}, Page {c['page_number']}]: {c['content'][:220]}..."
                 for c in chunks[:3]
@@ -205,7 +216,7 @@ def answer_question(
             strength,
             json.dumps(citations),
             json.dumps(extracted_vals),
-            json.dumps(conflicts),
+            json.dumps(conflicts, default=str),
             datetime.utcnow().isoformat(),
         ),
     )
@@ -224,7 +235,7 @@ def answer_question(
     }
 
 
-def summarize_documents(conn: sqlite3.Connection, document_ids: List[int], focus: str = "comprehensive") -> Dict[str, Any]:
+def summarize_documents(conn: DatabaseSession, document_ids: List[int], focus: str = "comprehensive") -> Dict[str, Any]:
     if not document_ids:
         return {"summary": "No documents selected.", "citations": [], "llm_used": False}
 

@@ -1,7 +1,7 @@
 """Structured Data Extraction Service for Mining, Geological, Safety, and Equipment Fields."""
 import json
 import re
-import sqlite3
+from app.core.database import DatabaseSession
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
@@ -104,7 +104,7 @@ def extract_company_production_table(seg: Dict[str, Any]) -> List[Dict[str, Any]
 
 
 def extract_structured_records(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     document_id: int,
     segments: List[Dict[str, Any]],
     default_mine: Optional[str] = None,
@@ -254,7 +254,7 @@ def _parse_float(val: Optional[str]) -> Optional[float]:
 
 
 def _insert_record(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     document_id: int,
     mine_name: str,
     financial_year: str,

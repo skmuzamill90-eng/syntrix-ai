@@ -1,11 +1,11 @@
 """Notification and Alert Service."""
-import sqlite3
+from app.core.database import DatabaseSession
 from datetime import datetime
 from typing import Any, Dict, List, Optional
 
 
 def create_notification(
-    conn: sqlite3.Connection,
+    conn: DatabaseSession,
     alert_type: str,
     severity: str,
     title: str,
@@ -24,7 +24,7 @@ def create_notification(
     return cur.lastrowid
 
 
-def list_notifications(conn: sqlite3.Connection, unread_only: bool = False) -> List[Dict[str, Any]]:
+def list_notifications(conn: DatabaseSession, unread_only: bool = False) -> List[Dict[str, Any]]:
     sql = "SELECT * FROM notifications"
     if unread_only:
         sql += " WHERE is_read = 0"
@@ -32,11 +32,11 @@ def list_notifications(conn: sqlite3.Connection, unread_only: bool = False) -> L
     return [dict(r) for r in conn.execute(sql).fetchall()]
 
 
-def mark_notification_read(conn: sqlite3.Connection, notification_id: int):
+def mark_notification_read(conn: DatabaseSession, notification_id: int):
     conn.execute("UPDATE notifications SET is_read = 1 WHERE id = ?", (notification_id,))
     conn.commit()
 
 
-def mark_all_read(conn: sqlite3.Connection):
+def mark_all_read(conn: DatabaseSession):
     conn.execute("UPDATE notifications SET is_read = 1 WHERE is_read = 0")
     conn.commit()

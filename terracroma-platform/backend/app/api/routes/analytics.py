@@ -1,4 +1,4 @@
-import sqlite3
+from app.core.database import DatabaseSession
 from typing import Optional
 
 from fastapi import APIRouter, Depends
@@ -12,7 +12,7 @@ router = APIRouter(prefix="/analytics", tags=["Analytics & Topics"])
 
 
 @router.get("/summary")
-def analytics_summary(user=Depends(get_current_user), conn: sqlite3.Connection = Depends(get_db)):
+def analytics_summary(user=Depends(get_current_user), conn: DatabaseSession = Depends(get_db)):
     return get_analytics_summary(conn)
 
 
@@ -23,7 +23,7 @@ def wordcloud_and_topics(
     category: Optional[str] = None,
     document_id: Optional[int] = None,
     user=Depends(get_current_user),
-    conn: sqlite3.Connection = Depends(get_db),
+    conn: DatabaseSession = Depends(get_db),
 ):
     return get_wordcloud_and_topics(
         conn=conn,
